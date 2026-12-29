@@ -1,0 +1,67 @@
+{
+  "name": "papyra",
+  "productName": "Papyra",
+  "version": "1.0.0",
+  "description": "Papyra PDF-Werkstatt – PDFs ansehen, kommentieren, unterschreiben, Formulare ausfüllen, Seiten verwalten",
+  "author": "Papyra",
+  "license": "MIT",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "copy-web": "node copy-web.js",
+    "start": "npm run copy-web && electron .",
+    "dist:win": "npm run copy-web && electron-builder --win nsis --x64",
+    "icon": "node make-ico.js"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8",
+    "pe-library": "^1.0.1",
+    "resedit": "^2.0.3"
+  },
+  "build": {
+    "appId": "app.papyra.pdf",
+    "productName": "Papyra",
+    "copyright": "Papyra",
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**/*"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PDF-Dokument",
+        "description": "PDF-Dokument",
+        "role": "Editor"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "artifactName": "Papyra-Setup-${version}.exe",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Papyra",
+      "language": "1031",
+      "installerLanguages": [
+        "de_DE",
+        "en_US"
+      ],
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "afterPack": "./after-pack.js"
+  },
+  "repository": "https://github.com/nodels81/Orchestrator"
+}

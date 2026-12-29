@@ -845,15 +845,31 @@ async function save() {
   const name = S.dirty || S.sample ? baseName().replace(/-bearbeitet$/, '') + '-bearbeitet.pdf' : S.name;
   if (await exportPdf(S.pages, name)) setDirty(false);
 }
+// Drucken über Seitenbilder in einem unsichtbaren Rahmen: klappt im Browser, in der Windows-App und auf dem iPhone gleich.
 async function print() {
   closeEditor(true);
+  const b = $('b-print'); b.disabled = true;
   try {
     const bytes = await buildPdf(S.pages);
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    const doc = await pdfjs.getDocument({ data: bytes, isEvalSupported: false }).promise;
+    const imgs = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const pg = await doc.getPage(i), vp = pg.getViewport({ scale: 150 / 72 }), c = document.createElement('canvas');
+      c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+      imgs.push({ url: URL.createObjectURL(await new Promise(r => c.toBlob(r, 'image/png'))), land: vp.width > vp.height });
+    }
+    doc.destroy();
     const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
-    f.src = url; document.body.append(f);
-    f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { window.open(url); } setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 60000); };
+    document.body.append(f);
+    const d = f.contentDocument;
+    d.open(); d.write(`<!DOCTYPE html><html><head><title>${esc(S.name)}</title><style>@page{margin:0}html,body{margin:0}img{display:block;width:100%;height:auto;page-break-after:always;break-after:page}img:last-child{page-break-after:auto;break-after:auto}</style></head><body>${imgs.map(i => `<img src="${i.url}">`).join('')}</body></html>`); d.close();
+    await Promise.all([...d.images].map(im => im.decode().catch(() => {})));
+    f.contentWindow.focus(); f.contentWindow.print();
+    setTimeout(() => { f.remove(); imgs.forEach(i => URL.revokeObjectURL(i.url)); }, 60000);
   } catch (e) { console.error(e); toast('Drucken war nicht möglich.'); }
+  finally { b.disabled = false; }
 }
 $('b-text').onclick = async () => {
   let out = '';
@@ -987,3 +1003,11 @@ try {
   toast('Beispieldokument geladen — öffnen Sie Ihre eigene PDF oder ziehen Sie sie hierher.');
 } catch (e) { console.error(e); pagesEl.innerHTML = '<p class="loading">Start fehlgeschlagen. Bitte Seite neu laden.</p>'; }
 window.__papyra = S;
+
+// Windows-App: Dateien, die per Doppelklick oder „Öffnen mit“ kommen
+window.papyraDesktop?.onOpenFiles(list => handleFiles(list.map(f => new File([f.data], f.name, { type: 'application/pdf' })), S.sample || !S.pages.length ? 'new' : 'append'));
+// Installierte Web-App (iPhone, iPad, Android, Chrome): offline-fähig machen
+if ('serviceWorker' in navigator && !IN_CLAUDE && !window.papyraDesktop && (location.protocol === 'https:' || location.hostname === 'localhost'))
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+// Als Standard-PDF-Programm einer installierten Web-App geöffnete Dateien
+window.launchQueue?.setConsumer(async p => { if (p.files?.length) handleFiles(await Promise.all(p.files.map(h => h.getFile())), 'new'); });
