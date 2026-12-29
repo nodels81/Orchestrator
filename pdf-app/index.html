@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Papyra PDF-Werkstatt</title>
+<meta name="claude:search" content="Papyra ist eine PDF-Werkstatt im Browser: PDFs öffnen, lesen, durchsuchen, mit Text, Markierungen, Zeichnungen und Unterschrift versehen, Formulare ausfüllen, Seiten drehen, umsortieren, löschen, zusammenfügen und als neue PDF speichern. Aufgebaut wie ein klassischer PDF-Editor mit Werkzeugleiste, Seitenminiaturen links und Dokumentansicht in der Mitte.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:wght@600&family=Caveat:wght@600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <button id="b-side" class="ic" title="Seitenleiste ein/aus" aria-label="Seitenleiste ein/aus"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <b class="brand"><i></i>Papyra</b>
+  <span id="docname" class="docname">Lädt …</span>
+  <div class="grp">
+    <button id="b-open" title="PDF oder Bild öffnen (Strg+O)">Öffnen</button>
+    <button id="b-add" title="Weitere PDFs oder Bilder hinten anfügen">Anfügen</button>
+    <button id="b-save" class="pri" title="Als PDF speichern (Strg+S)">Speichern</button>
+    <button id="b-print" title="Drucken">Drucken</button>
+  </div>
+  <div class="grp">
+    <button id="b-undo" class="ic" title="Rückgängig (Strg+Z)" aria-label="Rückgängig"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+    <button id="b-redo" class="ic" title="Wiederholen (Strg+Y)" aria-label="Wiederholen"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
+  </div>
+  <div class="grp zoom">
+    <button id="z-out" class="ic" title="Verkleinern" aria-label="Verkleinern"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <select id="z-sel" aria-label="Zoom">
+      <option value="fit">Breite</option>
+      <option value="page">Ganze Seite</option>
+      <option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1">100 %</option>
+      <option value="1.25">125 %</option><option value="1.5">150 %</option><option value="2">200 %</option><option value="3">300 %</option>
+      <option value="custom" hidden></option>
+    </select>
+    <button id="z-in" class="ic" title="Vergrößern" aria-label="Vergrößern"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+  </div>
+  <div class="grp nav">
+    <input id="pg-in" inputmode="numeric" aria-label="Seite" value="1"><span>/ <span id="pg-n">0</span></span>
+  </div>
+  <claude-share></claude-share>
+</header>
+
+<nav class="tools" id="tools" aria-label="Werkzeuge"></nav>
+
+<div class="main">
+  <aside id="side" class="side">
+    <div class="tabs" role="tablist">
+      <button data-tab="pages" class="on">Seiten</button>
+      <button data-tab="search">Suche</button>
+      <button data-tab="form">Formular</button>
+      <button data-tab="info">Info</button>
+    </div>
+    <section id="tab-pages" class="tab on">
+      <div class="acts">
+        <button data-act="rotl" title="Nach links drehen">⟲ Links</button>
+        <button data-act="rotr" title="Nach rechts drehen">⟳ Rechts</button>
+        <button data-act="up" title="Nach vorne verschieben">↑</button>
+        <button data-act="down" title="Nach hinten verschieben">↓</button>
+        <button data-act="dup" title="Seite duplizieren">Kopie</button>
+        <button data-act="blank" title="Leere Seite nach der aktuellen einfügen">Leer</button>
+        <button data-act="del" class="warn" title="Seiten löschen">Löschen</button>
+        <button data-act="extract" title="Gewählte Seiten als eigene PDF speichern">Extrahieren</button>
+      </div>
+      <p class="hint" id="pick-hint">Haken setzen, um mehrere Seiten zu wählen. Ziehen zum Umsortieren.</p>
+      <div id="thumbs" class="thumbs"></div>
+    </section>
+    <section id="tab-search" class="tab">
+      <form id="s-form" class="row">
+        <input id="s-q" type="search" placeholder="Im Dokument suchen" aria-label="Suchbegriff">
+        <button>Suchen</button>
+      </form>
+      <p class="hint" id="s-info"></p>
+      <ol id="s-res" class="res"></ol>
+    </section>
+    <section id="tab-form" class="tab">
+      <div id="f-list"></div>
+    </section>
+    <section id="tab-info" class="tab">
+      <label class="fld">Titel <input id="m-title"></label>
+      <label class="fld">Autor <input id="m-author"></label>
+      <label class="chk"><input type="checkbox" id="o-redact"> Abgedeckte Stellen beim Speichern endgültig entfernen <small>Seiten mit „Abdecken“ werden dazu als Bild gespeichert, der Text darunter ist dann weg.</small></label>
+      <button id="b-text" class="wide">Text des Dokuments speichern (.txt)</button>
+      <dl id="stats" class="stats"></dl>
+    </section>
+  </aside>
+
+  <div id="view" class="view">
+    <div id="pages" class="pages"><p class="loading">PDF-Werkzeuge werden geladen …</p></div>
+  </div>
+  <div id="drop" class="drop" hidden><div>PDF oder Bilder hier ablegen</div></div>
+</div>
+
+<dialog id="d-sig" class="dlg">
+  <h2>Unterschrift</h2>
+  <div class="tabs small"><button data-sig="draw" class="on">Zeichnen</button><button data-sig="type">Tippen</button><button data-sig="last" id="sig-last-b" hidden>Zuletzt verwendet</button></div>
+  <div class="sigpad"><canvas id="sig-c" width="640" height="220"></canvas><span class="sigline">Hier unterschreiben</span></div>
+  <input id="sig-name" class="signame" placeholder="Ihr Name" hidden>
+  <div class="row end">
+    <button id="sig-clear">Leeren</button>
+    <span class="grow"></span>
+    <button id="sig-cancel">Abbrechen</button>
+    <button id="sig-ok" class="pri">Übernehmen</button>
+  </div>
+</dialog>
+
+<dialog id="d-ask" class="dlg small">
+  <p id="ask-msg"></p>
+  <input id="ask-in" type="password" hidden autocomplete="off">
+  <div class="row end"><button id="ask-no">Abbrechen</button><button id="ask-yes" class="pri">OK</button></div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input type="file" id="f-open" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp" multiple hidden>
+<input type="file" id="f-add" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp" multiple hidden>
+<input type="file" id="f-img" accept="image/png,image/jpeg,image/webp" hidden>
+
+<script src="vendor/pdf-lib.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
