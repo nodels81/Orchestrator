@@ -10,7 +10,7 @@
   "scripts": {
     "copy-web": "node copy-web.js",
     "start": "npm run copy-web && electron .",
-    "dist:win": "npm run copy-web && electron-builder --win nsis --x64",
+    "dist:win": "npm run copy-web && electron-builder --win nsis --x64 --publish never",
     "icon": "node make-ico.js"
   },
   "devDependencies": {
